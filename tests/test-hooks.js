@@ -58,9 +58,10 @@ const readOrNull = file => {
 };
 const legacyBackup = readOrNull(legacyFile);
 
-// 3.8.5 created an empty hooks/ directory in the package on every start; an
-// old checkout may still have one. rmdir only ever removes it while empty.
-try { fs.rmdirSync(path.join(ROOT, 'hooks')); } catch { /* absent or not empty */ }
+// This plugin ships a hooks/ directory. Initializing the SSH manager's hooks
+// must leave its contents untouched, including when the directory is absent.
+const hooksDir = path.join(ROOT, 'hooks');
+const originalHooks = fs.existsSync(hooksDir) ? fs.readdirSync(hooksDir).sort() : null;
 
 try {
   // --- Nothing is written until something changes -------------------------
@@ -68,7 +69,8 @@ try {
   const config = loadHooksConfig();
   listHooks();
   assert.equal(fs.existsSync(home), false, 'loading hooks must not create the manager home');
-  assert.equal(fs.existsSync(path.join(ROOT, 'hooks')), false, 'no hooks/ directory inside the package');
+  const currentHooks = fs.existsSync(hooksDir) ? fs.readdirSync(hooksDir).sort() : null;
+  assert.deepStrictEqual(currentHooks, originalHooks, 'initialization must not write to the plugin hooks directory');
   assert.deepEqual(fs.readdirSync(cwd), [], 'nothing in the working directory');
   ok('initializing and loading hooks writes nothing, anywhere');
 

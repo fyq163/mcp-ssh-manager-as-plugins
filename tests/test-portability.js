@@ -8,6 +8,7 @@ import assert from 'assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import zlib from 'zlib';
 import { readSheet, writeSheet } from '../src/xlsx.js';
 import { importFile, plan } from '../src/server-import.js';
 import { toCsv, toXlsx, template } from '../src/server-export.js';
@@ -203,6 +204,107 @@ function testImportIsAdditive() {
   ok('import is additive: nothing is overwritten and nothing is lost to a name clash');
 }
 
+function testOversizedArchiveIsRefused() {
+  // A cell of 60 MB of one letter deflates to a few dozen kilobytes: the shape
+  // of a file that is small on disk and enormous once read.
+  const big = writeSheet([['name'], ['a'.repeat(60 * 1024 * 1024)]]);
+  assert.ok(big.length < 1024 * 1024, 'the fixture is small on disk');
+  assert.throws(() => readSheet(big), /more than 50 MB/,
+    'an archive whose declared size is past the limit is refused before inflating');
+
+  // The same file with every declared size zeroed: the limit must still hold
+  // while inflating, since a declared size is only what the file says.
+  const lying = Buffer.from(big);
+  for (let i = 0; i + 4 <= lying.length; i++) {
+    if (lying.readUInt32LE(i) === 0x02014b50) lying.writeUInt32LE(0, i + 24);
+  }
+  assert.throws(() => readSheet(lying), /more than 50 MB/,
+    'an archive that understates its size is still stopped at the limit');
+  ok('an archive that expands past 50 MB is refused, whatever it declares');
+}
+
+/** An .xlsx made of the parts given as they are, to write what writeSheet never would. */
+function rawXlsx(parts) {
+  const locals = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, xml] of Object.entries(parts)) {
+    const data = Buffer.from(xml);
+    const packed = zlib.deflateRawSync(data);
+    const label = Buffer.from(name);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(packed.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(label.length, 26);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(8, 10);
+    entry.writeUInt32LE(packed.length, 20);
+    entry.writeUInt32LE(data.length, 24);
+    entry.writeUInt16LE(label.length, 28);
+    entry.writeUInt32LE(offset, 42);
+    locals.push(local, label, packed);
+    central.push(entry, label);
+    offset += local.length + label.length + packed.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(central.length / 2, 8);
+  end.writeUInt16LE(central.length / 2, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, end]);
+}
+
+const sheetOf = rows => rawXlsx({ 'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${rows}</sheetData></worksheet>` });
+const inline = (reference, text) => `<c r="${reference}" t="inlineStr"><is><t>${text}</t></is></c>`;
+
+function testStyledEmptyCellKeepsItsNeighbour() {
+  // Excel writes `<c r="A2" s="1"/>` for a cell that only has a format. It was
+  // read as an opening tag, and swallowed the value of the cell after it.
+  const rows = readSheet(sheetOf(
+    `<row r="1">${inline('A1', 'name')}${inline('B1', 'host')}</row>`
+    + `<row r="2"><c r="A2" s="1"/>${inline('B2', 'a.example.com')}</row>`));
+  assert.deepStrictEqual(rows, [['name', 'host'], ['', 'a.example.com']]);
+  ok('an empty cell that only carries a style does not swallow the next one');
+}
+
+function testOversizedTableIsRefused() {
+  const header = `<row r="1">${inline('A1', 'host')}</row>`;
+  assert.throws(() => readSheet(sheetOf(header + `<row r="2">${inline('ZZZZZ2', 'x')}</row>`)),
+    /Spreadsheet too large/, 'a value millions of columns away is refused');
+  assert.throws(() => readSheet(sheetOf(`<row>${inline('ALJ1', 'x')}</row>`.repeat(2100))),
+    /Spreadsheet too large/, 'too many cells once the rows are padded');
+  assert.throws(() => readSheet(sheetOf(header.repeat(100001))), /Spreadsheet too large/, 'too many rows');
+
+  // What a formatted sheet looks like: empty styled cells to the last column and far below the table.
+  const formatted = sheetOf(header.replace('</row>', '<c r="XFD1" s="1"/></row>')
+    + `<row r="2">${inline('A2', 'a.example.com')}</row>`
+    + '<row><c r="A3" s="1"/></row>'.repeat(150000));
+  assert.deepStrictEqual(readSheet(formatted), [['host'], ['a.example.com']]);
+  // A blank row inside the table stays where it is.
+  assert.deepStrictEqual(readSheet(sheetOf(`${header}<row r="2"></row><row r="3">${inline('A3', 'b')}</row>`)),
+    [['host'], [''], ['b']]);
+  ok('a table past the limits is refused, and formatting past the table costs nothing');
+}
+
+function testUnclosedTagsAreReadInOnePass() {
+  const started = Date.now();
+  for (const tag of ['<t>', '<t ', '<v>', '<c ']) {
+    const junk = tag.repeat(200000);
+    readSheet(rawXlsx({
+      'xl/sharedStrings.xml': `<sst><si>${junk}</si></sst>`,
+      'xl/worksheets/sheet1.xml': `<worksheet><row r="1"><c r="A1" t="inlineStr">${junk}</c></row>`
+        + `<row r="2"><c r="A2">${junk}</row></worksheet>`,
+    }));
+  }
+  assert.ok(Date.now() - started < 5000, `unclosed tags took ${Date.now() - started} ms`);
+  ok('hundreds of thousands of tags that never close are read in seconds');
+}
+
 function main() {
   try {
     testSpreadsheetRoundTrip();
@@ -215,6 +317,10 @@ function main() {
     testHostShorthands();
     testNoSecretEverLeaves();
     testImportIsAdditive();
+    testOversizedArchiveIsRefused();
+    testStyledEmptyCellKeepsItsNeighbour();
+    testOversizedTableIsRefused();
+    testUnclosedTagsAreReadInOnePass();
     console.log(`\n✅ portability tests passed (${passed} checks)`);
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });

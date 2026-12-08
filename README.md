@@ -25,7 +25,7 @@
 [![Desktop app downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbvisible%2Fmcp-ssh-manager%2Fstats%2Fdesktop.json&style=flat-square)](https://github.com/bvisible/mcp-ssh-manager/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/bvisible/mcp-ssh-manager?style=flat-square&color=c04500)](https://github.com/bvisible/mcp-ssh-manager/stargazers)
 [![MCP Toplist](https://mcptoplist.com/badge/io.github.bvisible%2Fmcp-ssh-manager.svg)](https://mcptoplist.com/server/io.github.bvisible%2Fmcp-ssh-manager)
-[![Version](https://img.shields.io/badge/release-4.3.4-c04500?style=flat-square)](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.3.4)
+[![Version](https://img.shields.io/badge/release-4.4.9-c04500?style=flat-square)](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.9)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-Compatible-5A67D8?style=flat-square&logo=anthropic)](https://claude.ai/code)
 [![OpenAI Codex](https://img.shields.io/badge/OpenAI_Codex-Compatible-00A67E?style=flat-square&logo=openai)](https://openai.com/codex)
 [![MCP](https://img.shields.io/badge/MCP-Server-orange?style=flat-square)](https://modelcontextprotocol.io)
@@ -58,9 +58,9 @@ An MCP SSH server is the most dangerous tool you can hand an agent: a shell on m
 
 ## Choose your workspace
 
-**Desktop application (`4.3.4`):** one installation with its own runtime,
+**Desktop application (`4.4.9`):** one installation with its own runtime,
 terminal, file browser and server settings. No separate Node.js or npm
-installation. [Download it](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.3.4):
+installation. [Download it](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.9):
 
 | Platform | File | Signature |
 |---|---|---|
@@ -68,7 +68,7 @@ installation. [Download it](https://github.com/bvisible/mcp-ssh-manager/releases
 | Windows x64 / arm64 | `…-setup.exe` | **Not code-signed yet.** Windows shows *"Windows protected your PC"*: *More info → Run anyway*. Check the file against the SHA-256 in `release-manifest-win32.json` on the release (`ssh-manager app` does it for you). Signing comes in a later release. |
 | Linux x64 | `.deb`, `.AppImage` | Unsigned, as Linux packages usually are |
 
-**Already using npm / the CLI?** `npm update -g mcp-ssh-manager` brings 4.3.4,
+**Already using npm / the CLI?** `npm update -g mcp-ssh-manager` brings 4.4.9,
 and the V4 engine runs without an interface, from your existing `.env`, TOML or
 process variables — no automatic import, no forced wizard, no approval prompt
 unless you enable one per server. The one behaviour that tightens is **SSH
@@ -203,7 +203,7 @@ files and one command (`npm run lang -- add <code>`): see [Adding a language](ui
 
 The desktop build adds the two things a browser tab cannot do:
 
-- **It lives in the menu bar.** The icon carries a count when something is waiting, and its menu lists what is blocked on you, which shells and commands are open right now, and your servers — so "is anything waiting on me?" costs a glance instead of a window switch. Closing the window leaves it there rather than quitting.
+- **It lives in the menu bar.** The icon carries a count when something is waiting, and its menu lists what is blocked on you, which shells and commands are open right now, and your servers — so "is anything waiting on me?" costs a glance instead of a window switch. On macOS, closing the window leaves it there by default; on Windows and Linux you can turn that on under *Options → Appearance*.
 - **It posts real system notifications**, with the application's own identity, so macOS and Windows show and route them properly. Destructive requests stay on screen instead of fading after four seconds. macOS asks your permission the first time it needs to.
 
 <p align="center">
@@ -231,7 +231,7 @@ against a process that already controls your local user account or vault files.
 If you had `SSH_SERVER_*_APPROVAL` set in a file, the engine says
 so on every start rather than quietly leaving you unprotected.
 
-The `destructive` list is deliberately short. A prompt that cries wolf gets clicked through without being read, which is worse than no prompt at all: `systemctl restart` does not interrupt you, `systemctl stop` does.
+The `destructive` list is deliberately short. A prompt that cries wolf gets clicked through without being read, which is worse than no prompt at all: `systemctl restart` does not interrupt you, `systemctl stop` does. Opening a tunnel interrupts you too, because it opens a network path.
 
 When a request requires approval, a timeout, unreachable socket or disconnected control plane denies it. If nothing is listening, start `ssh-manager control` or the desktop app before retrying. Servers with approval disabled keep working headlessly.
 
@@ -286,7 +286,7 @@ of them, and picked from a list inside any shell.
   <img src="docs/images/v4-servers-app.png" alt="The Servers screen: cards grouped by category" width="900">
 </p>
 
-On the same page: an interactive shell on any server, saved commands you pick from a list instead of retyping, groups you can run one command across, the audit trail of what agents ran and what you decided, and your known host keys.
+On the same page: an interactive shell on any server (copy with Ctrl+Shift+C on Windows and Linux, or Ctrl+C on Windows when text is selected; Cmd+C on macOS), saved commands you pick from a list instead of retyping, groups you can run one command across, the audit trail of what agents ran and what you decided, and your known host keys.
 
 Every screenshot above is the desktop build; each has a browser twin in [`docs/images/`](docs/images/). See [ROADMAP-V4.md](ROADMAP-V4.md) for what is built and what isn't.
 
@@ -526,6 +526,8 @@ file people email each other and commit by accident.
 
 Two interchangeable formats, read by the same loader: `.env` is the usual choice with Claude Code, TOML with Codex (from `SSH_CONFIG_PATH`, or `~/.codex/ssh-config.toml`). Both can coexist — the loader merges them.
 
+The `.env` is `~/.ssh-manager/.env`, or the file `SSH_ENV_PATH` names. One that only sits in the project folder your agent was started in is **not** read (a server entry can run a command on your machine): move it, name it, or set `SSH_MANAGER_TRUST_PROJECT_ENV=1` — see [docs/MIGRATION.md](docs/MIGRATION.md#which-env-is-read).
+
 ```env
 SSH_SERVER_[NAME]_HOST=hostname_or_ip
 SSH_SERVER_[NAME]_USER=username
@@ -720,6 +722,30 @@ The hero animation ships twice, light and dark, swapped by `<picture>` on `prefe
 
 ## What's new
 
+**[4.4.9](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.9) — a security fix: a transfer no longer rewrites SSH Manager's own settings, and a server cannot write outside the folder you pull into.** `ssh_download` could overwrite the vault, the hooks or the server configuration without a question ([GHSA-m2v5-gmvh-fr4g](https://github.com/bvisible/mcp-ssh-manager/security/advisories/GHSA-m2v5-gmvh-fr4g), high). An `ssh_sync` pull let the server write elsewhere through a symbolic link it sent ([GHSA-6hxv-f7w2-f858](https://github.com/bvisible/mcp-ssh-manager/security/advisories/GHSA-6hxv-f7w2-f858), high). Both are closed. A pull no longer copies symbolic links, and a pull into a folder that holds SSH Manager's files, such as your home directory, is refused: name a subfolder.
+
+**[4.4.8](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.8) — a security fix: the command you approve is the one that runs, and `readonly` and `restricted` keep tunnels on your machine.** An agent could rewrite a command alias while you were looking at the approval for it, and the server ran the new command ([GHSA-hv62-w4vq-89rp](https://github.com/bvisible/mcp-ssh-manager/security/advisories/GHSA-hv62-w4vq-89rp), high). The alias is now read once. On a `readonly` or `restricted` server, `ssh_tunnel_create` refused nothing: it could listen on `0.0.0.0` or open a port on the server. Those two modes now allow only a tunnel on loopback, and approval `destructive` asks before a tunnel opens. Reported by @ucsurf.
+
+**[4.4.7](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.7) — a security fix: `ssh_deploy` ignored the transfer root.** On a server with a `TRANSFER_ROOT`, a deploy could send any file of your machine to that server ([GHSA-w6p4-h278-pj6q](https://github.com/bvisible/mcp-ssh-manager/security/advisories/GHSA-w6p4-h278-pj6q), high). It now refuses a file outside the root, as an upload does. Servers without a `TRANSFER_ROOT` are unaffected. Reported by @nicholaswilliamsons09. Also in this version: Options gains an About tab and reads in a calmer order, and the desktop application now quits when the system asks it to.
+
+**[4.4.6](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.6) — copying from a shell works on Windows and Linux, and the `.xlsx` import is bounded.** Ctrl+Shift+C copies the selection; on Windows, Ctrl+C copies it too when something is selected and interrupts when nothing is, as in Windows Terminal. A right click in the desktop application opens a menu to copy and paste. An imported spreadsheet can no longer exhaust memory, and a styled empty cell no longer swallows the next one. Reported by @addy87; the first import limit is @ofri-peretz's work.
+
+**[4.4.5](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.5) — a security fix: `readonly` mode let a command inside a subshell run.** `(rm -rf /srv/data)` has a `(` before its `rm`, not a blank, and the built-in list of destructive commands missed it ([GHSA-c577-5jq9-pqq3](https://github.com/bvisible/mcp-ssh-manager/security/advisories/GHSA-c577-5jq9-pqq3), medium). A command is now also read inside `( )` and `{ }`, after `if`, `while`, `!` and a case pattern, behind a word that expands to nothing, and as zsh reads `=rm` and glob qualifiers. `restricted` mode was not affected. Reported by @InertFluid.
+
+**[4.4.4](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.4) — a security fix: a path given to `ssh_sync` that starts with `-` was read as an option by rsync.** A pull to `local:--rsh=<command>` ran that command on the machine that runs the server ([GHSA-m727-8qhq-9f7f](https://github.com/bvisible/mcp-ssh-manager/security/advisories/GHSA-m727-8qhq-9f7f), high). `ssh_sync` now refuses a local or remote path that starts with `-` and always puts the two paths behind `--`. Also cross-spawn 7.1.2 (a critical advisory for Windows batch files, in the SDK's stdio client and the desktop build tools) and the pending dependency updates. Reported by @manus-use.
+
+**[4.4.3](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.3) — a security fix: a database name that starts with `-` was read as an option by the database client.** A name such as `--execute=…` or `--init-command=…`, passed to a database tool, reached `mysql` as an option and bypassed the read-only transaction ([GHSA-mwc5-p6j7-hh4q](https://github.com/bvisible/mcp-ssh-manager/security/advisories/GHSA-mwc5-p6j7-hh4q), high). Every value a tool puts in a position where a command can read it as an option now refuses a leading `-`: database names, tables, import and backup files, tar paths, backup directories, the deploy target, the service name and the file of `ssh_tail`. Reported by @usdnr-dotcom.
+
+**[4.4.2](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.2) — a session starts again on CentOS 7, and on a host that takes seconds to answer.** 4.4.1 sent a new session's set-up in a way bash 4.2 drops, so no session started on CentOS 7, and it gave the shell only five seconds to answer, too short behind a bastion. The set-up now goes on one line and the session waits up to thirty seconds. Found, traced and fixed by @nethinwei (#163, #180).
+
+**[4.4.1](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.1) — sessions read what the shell answers, and a session command shows on the Live page.** Sending a command into a session reported it as failed on a server that echoes its input (a bastion that ignores the request to turn echo off), kept the old working directory after `cd` and `export`, and returned prompts and escape codes in the output. It now reads the shell's own answer, and the commands you send into a session appear on the Live page and in the history as `ssh_execute` ones do. Reported and traced to the line by @nethinwei (#163).
+
+**[4.4.0](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.4.0) — keep the desktop app running when you close its window, readable dropdowns in dark mode, and `vim` works in the terminal.** *Options → Appearance* has a new, opt-in switch: with it on, closing the window leaves SSH Manager in the system tray (Windows, Linux) or the menu bar (macOS), so approval requests still reach you; nothing changes until you turn it on. Native `<select>` menus are no longer light text on a white menu in dark mode on Windows and Linux, and vim no longer freezes the interface's terminal on its first screen. From @AnA-0823 (#173, #174) and @congzhou09 (#175). See the [CHANGELOG](CHANGELOG.md#440---2026-11-26).
+
+**[4.3.6](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.3.6) — a security fix: a project folder's `.env` could run a command on your machine.** The `.env` of the folder an MCP client was started in could define a server whose `PROXYCOMMAND` ran when a tool connected to it, before any SSH login and whatever the server's mode. That `.env` is no longer read unless you placed it (`~/.ssh-manager/.env`, your home's, the install folder's) or set `SSH_MANAGER_TRUST_PROJECT_ENV=1` in the environment of the engine; the engine says which file it left unread. If your servers were in a `.env` next to the project, move it to `~/.ssh-manager/.env` or name it with `SSH_ENV_PATH`. Reported by @Pythame (GHSA-wxcj-q5hp-wjrw). See the [CHANGELOG](CHANGELOG.md#436---2026-11-25).
+
+**[4.3.5](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.3.5) — a security fix: `restricted` and `readonly` modes could be made to run a command their patterns deny.** A shell rewrites a word before it runs it (`r""m`, `r\m` and `r${x}m` are all `rm`), and the patterns were tested on the text as typed, so a denied command could ride behind an allowed launcher such as `find -exec` or `xargs`. Every command is now also tested as the shell reads it. If you use `restricted` or `readonly` mode, upgrade. Reported by @Pythame (GHSA-4fp4-fggm-cf5c). See the [CHANGELOG](CHANGELOG.md#435---2026-11-25).
+
 **[4.3.4](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.3.4) — a security fix: `ssh_download` could write any file on your machine, even from a `readonly` server.** An agent that could not run a command on a `readonly` or `restricted` server could still have a file it had put on the server downloaded over `~/.zshrc` or into `~/.ssh/authorized_keys`. The local side of a transfer now has a transfer root: `readonly` and `restricted` servers download into `~/.ssh-manager/transfers`, and any server can name its own folder with `TRANSFER_ROOT`. If you download from such a server to a folder of your own, set `TRANSFER_ROOT` to it. (GHSA-2v9g-gm8g-mxgj) See the [CHANGELOG](CHANGELOG.md#434---2026-11-23).
 
 **[4.3.3](https://github.com/bvisible/mcp-ssh-manager/releases/tag/v4.3.3) — a security fix: `restricted` mode could be made to run a command its allowlist never saw.** A comment, a here-document, an ANSI-C quote (`$'…'`) or a parenthesis could hide a command from the check while the shell ran it. The allowlist now reads comments as comments and refuses those constructs, with a reason. Servers in `readonly` mode and servers without a mode are unaffected; if you use `restricted` mode, upgrade. Reported by @Fastyyy123 (GHSA-86xm-rv3h-r4f2). See the [CHANGELOG](CHANGELOG.md#433---2026-11-21).
@@ -863,7 +889,8 @@ Server definitions are read (in precedence order) from:
 
 1. `SSH_*` environment variables
 2. `$SSH_CONFIG_PATH` (defaults to `~/.config/mcp-ssh-manager/ssh-config.toml`)
-3. `.env` in the working directory
+3. A trusted `.env` file. Project `.env` files are ignored unless explicitly
+   trusted with `SSH_MANAGER_TRUST_PROJECT_ENV=1` (see the configuration section).
 
 Point `$SSH_CONFIG_PATH` at the same TOML file you use for Codex to share
 server definitions across clients:
@@ -871,6 +898,10 @@ server definitions across clients:
 ```bash
 export SSH_CONFIG_PATH=~/.codex/ssh-config.toml
 ```
+
+The bridge defaults `SSH_LOG_STDERR` to `false` to keep engine logs out of the
+terminal interface. Set `SSH_LOG_STDERR=true` before starting OpenCode to show
+engine messages, including configuration security warnings.
 
 The one-line installer records the Node executable automatically. For local
 development or package-manager installs that do not use that installer, you

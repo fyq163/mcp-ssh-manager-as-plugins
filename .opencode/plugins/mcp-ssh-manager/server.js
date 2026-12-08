@@ -125,6 +125,9 @@ class MCPBridge {
 
   getEnv() {
     const env = { ...process.env };
+    // The upstream engine supports quiet stderr for terminal clients. Honor an
+    // explicit setting so users can enable its startup and security warnings.
+    env.SSH_LOG_STDERR ??= "false";
     const nodePath = this.getNodeCommand();
 
     if (isAbsolute(nodePath)) {
