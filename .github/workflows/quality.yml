@@ -2,7 +2,7 @@ name: Code Quality
 
 on:
   push:
-    branches: [ main, develop, v4 ]
+    branches: [ main, develop, v4, codex-oc-plugins ]
   pull_request:
     branches: [ main, v4 ]
 

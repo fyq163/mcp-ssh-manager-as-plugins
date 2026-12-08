@@ -8,6 +8,10 @@
   "project": [
     "src/**/*.js"
   ],
+  // OpenCode loads the default export, while consumers can use the named API.
+  "ignoreIssues": {
+    ".opencode/plugins/mcp-ssh-manager/server.js": ["duplicates"]
+  },
   // Operating-system tools the code starts through child_process. They come
   // with OpenSSH, macOS, libsecret or Windows, never from npm, so there is no
   // package to declare for them.
